@@ -180,6 +180,11 @@ session.defaultSession.setDisplayMediaRequestHandler(
     overlayWindow.show();
     overlayWindow.webContents.send('trigger-toggle-screen-recording');
   },
+  onToggleSystemAudioCapture: () => {
+    if (!overlayWindow || overlayWindow.isDestroyed()) return;
+    overlayWindow.show();
+    overlayWindow.webContents.send('trigger-toggle-system-audio-capture');
+  },
   });
 
   registerIpcHandlers({
