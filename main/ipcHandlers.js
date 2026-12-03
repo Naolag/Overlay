@@ -753,7 +753,7 @@ ipcMain.handle(
 
       if (!buffer.length) throw new Error('The audio recording is empty.');
       const safeLabel = String(label || 'Recording')
-        .replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-')
+        .replace(/[^a-zA-Z0-9 _.-]/g, '-')
         .replace(/\\s+/g, ' ')
         .trim()
         .slice(0, 80) || 'Recording';
