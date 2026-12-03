@@ -1160,50 +1160,46 @@ async function startSystemAudioCapture() {
 }
 
 function stopSystemAudioCapture() {
-  if (systemAudioRecorder && isCapturingSystemAudio) {
-    systemAudioRecorder.stop();
-    systemAudioRecorder.stream.getTracks().forEach((t) => t.stop());
-    isCapturingSystemAudio = false;
-    recordAudioBtn.textContent = '🔊 Capture Recording';
-    recordAudioBtn.classList.remove('recording');
-  }
+  if (!systemAudioRecorder || !isCapturingSystemAudio) return;
+
+  appendEntry('System', '⏹ Stopping audio recording…');
+  isCapturingSystemAudio = false;
+  recordAudioBtn.textContent = '🔊 Capture Recording';
+  recordAudioBtn.classList.remove('recording');
+
+  // Allow MediaRecorder to emit its final dataavailable event before tracks stop.
+  if (systemAudioRecorder.state !== 'inactive') systemAudioRecorder.stop();
 }
 
 async function handleSystemAudioStop() {
-  const mimeType = systemAudioRecorder.mimeType || 'audio/webm';
+  const recorder = systemAudioRecorder;
+  const mimeType = recorder?.mimeType || 'audio/webm';
   const blob = new Blob(systemAudioChunks, { type: mimeType });
+  systemAudioChunks = [];
 
-  if (blob.size === 0) {
-    appendEntry('System', 'No audio was captured — nothing to summarize.', true);
-    return;
+  try {
+    if (blob.size === 0) throw new Error('No audio data was captured.');
+
+    const labelInput = document.getElementById('recording-label-input');
+    const label = (labelInput?.value || '').trim() || `Recording ${new Date().toLocaleString()}`;
+    if (labelInput) labelInput.value = '';
+
+    appendEntry('System', '💾 Saving audio recording locally…');
+    recordAudioBtn.disabled = true;
+
+    const result = await window.overlayAPI.saveSystemAudioRecording(
+      await blob.arrayBuffer(), mimeType, label
+    );
+    if (!result.ok) throw new Error(result.error || 'Could not save the audio recording.');
+
+    appendEntry('System', `🔊 Audio recording saved: ${result.filePath}`);
+  } catch (error) {
+    appendEntry('System', `❌ Failed to save audio recording: ${error.message}`, true);
+  } finally {
+    recorder?.stream?.getTracks().forEach((track) => track.stop());
+    systemAudioRecorder = null;
+    recordAudioBtn.disabled = false;
   }
-
-  // FIXED: window.prompt() was blocking here and likely rendering behind
-  // the always-on-top overlay, invisible — meaning execution silently
-  // stalled waiting for input the user never saw. Using an inline field
-  // instead, which is always visible and never blocks.
-  const labelInput = document.getElementById('recording-label-input');
-  const label = (labelInput.value || '').trim() || `Recording ${new Date().toLocaleString()}`;
-  labelInput.value = '';
-
-  // Immediate feedback the moment recording stops, BEFORE the network call
-  // — previously nothing appeared until the (possibly slow) Gemini request
-  // finished, which looked identical to "nothing happened."
-  appendEntry('You', `🔊 Recording stopped ("${label}") — sending for summarization…`);
-  recordAudioBtn.disabled = true;
-
-  const arrayBuffer = await blob.arrayBuffer();
-  const base64 = arrayBufferToBase64(arrayBuffer);
-
-  const result = await window.overlayAPI.summarizeRecording(base64, mimeType, label);
-
-  if (result.ok) {
-    appendEntry('Gemini', result.text);
-    appendEntry('System', `Saved to local lessons store (id: ${result.savedAs}). This is interim storage — no real-time retrieval yet.`);
-  } else {
-    appendEntry('Gemini', result.error, true);
-  }
-  recordAudioBtn.disabled = false;
 }
 
 function toggleSystemAudioCapture() {
@@ -1212,6 +1208,7 @@ function toggleSystemAudioCapture() {
 }
 
 recordAudioBtn.addEventListener('click', toggleSystemAudioCapture);
+window.overlayAPI.onToggleSystemAudioCapture(toggleSystemAudioCapture);
 
 // --- Lessons viewer ---
 
