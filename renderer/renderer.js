@@ -1149,7 +1149,7 @@ async function startSystemAudioCapture() {
     isCapturingSystemAudio = true;
     recordAudioBtn.textContent = '⏹ Stop Capture';
     recordAudioBtn.classList.add('recording');
-    appendEntry('System', '🔊 Capturing system audio — play the recording now. Click again when it ends.');
+    appendEntry('System', '🔊 System audio recording started. Press Ctrl+Shift+A or click Stop Capture when finished.');
   } catch (err) {
     appendEntry(
       'System',
