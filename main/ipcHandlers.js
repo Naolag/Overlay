@@ -736,10 +736,15 @@ ipcMain.handle(
     }
   });
 
-  // Save audio from the existing recorder in the user's Documents folder.
+  // Convert the existing recorder's WebM/Opus output to standard PCM WAV.
+  // PCM WAV has a conventional duration/seek table, so normal audio players
+  // can seek forward and backward accurately.
   ipcMain.handle('save-system-audio-recording', async (_event, { arrayBuffer, mimeType, label }) => {
+    let workDir;
     try {
       if (!arrayBuffer) throw new TypeError('No audio data was received.');
+      if (!ffmpegPath) throw new Error('FFmpeg is unavailable; cannot convert the recording to WAV.');
+
       const audioDir = path.join(app.getPath('documents'), 'Overlay Audio Recordings');
       await fs.promises.mkdir(audioDir, { recursive: true });
 
@@ -750,22 +755,56 @@ ipcMain.handle(
       else if (arrayBuffer?.type === 'Buffer' && Array.isArray(arrayBuffer.data)) buffer = Buffer.from(arrayBuffer.data);
       else if (Array.isArray(arrayBuffer)) buffer = Buffer.from(arrayBuffer);
       else throw new TypeError('Invalid audio recording data received.');
-
       if (!buffer.length) throw new Error('The audio recording is empty.');
+
       const safeLabel = String(label || 'Recording')
         .replace(/[^a-zA-Z0-9 _.-]/g, '-')
-        .replace(/\\s+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 80) || 'Recording';
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const extension = String(mimeType || '').includes('ogg') ? 'ogg' : 'webm';
-      const filePath = path.join(audioDir, `${timestamp} - ${safeLabel}.${extension}`);
-      await fs.promises.writeFile(filePath, buffer, { flag: 'wx' });
-      console.log('[system-audio-recording] Saved:', filePath);
-      return { ok: true, filePath };
+      const filePath = path.join(audioDir, `${timestamp} - ${safeLabel}.wav`);
+
+      workDir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'overlay-audio-'));
+      const inputPath = path.join(workDir, 'input.webm');
+      const outputPath = path.join(workDir, 'output.wav');
+      await fs.promises.writeFile(inputPath, buffer);
+
+      await new Promise((resolve, reject) => {
+        const ffmpeg = spawn(ffmpegPath, [
+          '-hide_banner', '-loglevel', 'error', '-y',
+          '-i', inputPath,
+          '-vn', '-c:a', 'pcm_s16le', '-ar', '44100', '-ac', '2',
+          '-f', 'wav', outputPath,
+        ], { windowsHide: true });
+        let stderr = '';
+        ffmpeg.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
+        ffmpeg.once('error', reject);
+        ffmpeg.once('close', (code) => {
+          if (code === 0) resolve();
+          else reject(new Error(stderr.trim() || `FFmpeg exited with code ${code}.`));
+        });
+      });
+
+      const wavHeader = await fs.promises.open(outputPath, 'r');
+      try {
+        const header = Buffer.alloc(12);
+        await wavHeader.read(header, 0, 12, 0);
+        if (header.toString('ascii', 0, 4) !== 'RIFF' || header.toString('ascii', 8, 12) !== 'WAVE') {
+          throw new Error('FFmpeg did not produce a valid WAV file.');
+        }
+      } finally {
+        await wavHeader.close();
+      }
+
+      await fs.promises.copyFile(outputPath, filePath, fs.constants.COPYFILE_EXCL);
+      console.log('[system-audio-recording] Saved WAV:', filePath);
+      return { ok: true, filePath, format: 'WAV PCM 16-bit, 44.1 kHz, stereo' };
     } catch (error) {
-      console.error('[system-audio-recording] Save failed:', error);
-      return { ok: false, error: error.message || 'Could not save the audio recording.' };
+      console.error('[system-audio-recording] WAV conversion/save failed:', error);
+      return { ok: false, error: error.message || 'Could not convert and save the audio recording as WAV.' };
+    } finally {
+      if (workDir) await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
     }
   });
 
