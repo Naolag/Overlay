@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   clearConversation: () => ipcRenderer.invoke('clear-conversation'),
 
   getDesktopSourceId: () => ipcRenderer.invoke('get-desktop-source-id'),
+  saveSystemAudioRecording: (arrayBuffer, mimeType, label) =>
+    ipcRenderer.invoke('save-system-audio-recording', { arrayBuffer, mimeType, label }),
   saveScreenRecording: (arrayBuffer, mimeType) =>
   ipcRenderer.invoke('save-screen-recording', {
     arrayBuffer,
@@ -67,6 +69,9 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   onToggleScreenRecording: (callback) => {
   ipcRenderer.on('trigger-toggle-screen-recording', () => callback());
 },
+  onToggleSystemAudioCapture: (callback) => {
+    ipcRenderer.on('trigger-toggle-system-audio-capture', () => callback());
+  },
   onJobSessionError: (callback) => {
     ipcRenderer.on('job-session-error', (_event, data) => callback(data));
   },
