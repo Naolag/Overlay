@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #10131a; color: #eef2f8; font-family: "Segoe UI", Arial, sans-serif; }
+.panel { padding: 20px; }
+header { display: flex; align-items: center; justify-content: space-between; }
+.eyebrow { margin: 0 0 5px; color: #8d9aab; font-size: 10px; letter-spacing: .13em; font-weight: 700; }
+h1 { margin: 0; font-size: 18px; font-weight: 650; }
+.dot { width: 11px; height: 11px; border-radius: 50%; background: #697586; }
+.dot.active { background: #ef4444; box-shadow: 0 0 0 5px rgba(239,68,68,.14); }
+.status-card { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 12px; padding: 12px 14px; background: #1a202b; border: 1px solid #2a3442; border-radius: 10px; }
+.status-card p { margin: 0; color: #b8c3d1; font-size: 13px; }
+.status-card strong { font-variant-numeric: tabular-nums; font-size: 17px; }
+button { width: 100%; border: 0; border-radius: 8px; padding: 11px 14px; color: white; background: #2563eb; font-size: 14px; font-weight: 650; cursor: pointer; }
+button.recording { background: #b91c1c; }
+button:disabled { opacity: .6; cursor: wait; }
+#message { min-height: 30px; margin: 10px 0 6px; color: #aab5c4; font-size: 11px; line-height: 1.45; }
+.format { margin: 0; color: #7f8b9b; font-size: 10px; }
