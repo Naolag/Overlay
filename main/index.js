@@ -12,6 +12,7 @@ const path = require('path');
 const { excludeFromCapture, checkAffinity } = require('./native/displayAffinity');
 const { registerHotkeys, unregisterHotkeys } = require('./hotkeys');
 const { registerIpcHandlers } = require('./ipcHandlers');
+const { registerAudioRecorder } = require('./audioRecorder');
 const { CaptureSelfTest } = require('./captureSelfTest');
 const {
   startForegroundWindowTracking,
@@ -148,6 +149,8 @@ session.defaultSession.setDisplayMediaRequestHandler(
 
   createOverlayWindow();
 
+  const toggleSystemAudioRecorder = registerAudioRecorder();
+
   registerHotkeys({
     getOverlayWindow: () => overlayWindow,
     onReadScreen: () => {
@@ -165,6 +168,12 @@ session.defaultSession.setDisplayMediaRequestHandler(
     overlayWindow.show();
     overlayWindow.webContents.send('trigger-toggle-screen-recording');
   },
+    onToggleSystemAudioRecording: () => {
+      toggleSystemAudioRecorder().catch((error) => {
+        console.error('[audio-recorder] Could not open recorder:', error);
+        dialog.showErrorBox('Audio recorder error', error.message || 'Could not open the audio recorder.');
+      });
+    },
   });
 
   registerIpcHandlers({
