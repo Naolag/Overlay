@@ -10,7 +10,7 @@ const { globalShortcut } = require('electron');
  * panicHide is deliberately the dumbest, most direct code path in the app —
  * it should keep working even if other logic (self-test loop, etc.) breaks.
  */
-function registerHotkeys({getOverlayWindow, onReadScreen, onToggleVoice, onToggleScreenRecording }) {
+function registerHotkeys({getOverlayWindow, onReadScreen, onToggleVoice, onToggleScreenRecording, onToggleSystemAudioRecording }) {
   globalShortcut.register('CommandOrControl+Shift+Space', () => {
     const win = getOverlayWindow();
     if (!win) return;
@@ -42,6 +42,15 @@ function registerHotkeys({getOverlayWindow, onReadScreen, onToggleVoice, onToggl
 globalShortcut.register('CommandOrControl+Shift+S', () => {
     if (onToggleScreenRecording) onToggleScreenRecording();
   });
+
+  globalShortcut.register('CommandOrControl+Shift+A', () => {
+    if (onToggleSystemAudioRecording) onToggleSystemAudioRecording();
+  });
+
+  console.log(
+  '[hotkeys] Ctrl+Shift+A (system audio recorder):',
+  globalShortcut.isRegistered('CommandOrControl+Shift+A')
+);
 
   console.log(
   '[hotkeys] Ctrl+Shift+S:',
