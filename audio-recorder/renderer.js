@@ -22,7 +22,7 @@ function formatDuration(milliseconds) {
 
 function setRecordingUI(value) {
   recording = value;
-  statusText.textContent = value ? 'Recording system audio' : 'Ready to record';
+  if (value) statusText.textContent = 'Recording system audio';
   statusDot.classList.toggle('active', value);
   toggleButton.classList.toggle('recording', value);
   toggleButton.textContent = value ? 'Stop and save recording' : 'Start recording';
