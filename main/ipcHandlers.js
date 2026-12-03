@@ -736,11 +736,40 @@ ipcMain.handle(
     }
   });
 
-  // Recording summarizer — for postmortems/conference talks played through
-  // your speakers (public/team-owned recordings, NOT live call audio).
-  // Runs a SEPARATE, non-conversational query (own system instruction, no
-  // shared history) since this is a structured-extraction task, not chat —
-  // mixing it into the running conversation would pollute both.
+  // Save audio from the existing recorder in the user's Documents folder.
+  ipcMain.handle('save-system-audio-recording', async (_event, { arrayBuffer, mimeType, label }) => {
+    try {
+      if (!arrayBuffer) throw new TypeError('No audio data was received.');
+      const audioDir = path.join(app.getPath('documents'), 'Overlay Audio Recordings');
+      await fs.promises.mkdir(audioDir, { recursive: true });
+
+      let buffer;
+      if (Buffer.isBuffer(arrayBuffer)) buffer = arrayBuffer;
+      else if (arrayBuffer instanceof ArrayBuffer) buffer = Buffer.from(arrayBuffer);
+      else if (ArrayBuffer.isView(arrayBuffer)) buffer = Buffer.from(arrayBuffer.buffer, arrayBuffer.byteOffset, arrayBuffer.byteLength);
+      else if (arrayBuffer?.type === 'Buffer' && Array.isArray(arrayBuffer.data)) buffer = Buffer.from(arrayBuffer.data);
+      else if (Array.isArray(arrayBuffer)) buffer = Buffer.from(arrayBuffer);
+      else throw new TypeError('Invalid audio recording data received.');
+
+      if (!buffer.length) throw new Error('The audio recording is empty.');
+      const safeLabel = String(label || 'Recording')
+        .replace(/[<>:"/\\\\|?*\\x00-\\x1F]/g, '-')
+        .replace(/\\s+/g, ' ')
+        .trim()
+        .slice(0, 80) || 'Recording';
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const extension = String(mimeType || '').includes('ogg') ? 'ogg' : 'webm';
+      const filePath = path.join(audioDir, `${timestamp} - ${safeLabel}.${extension}`);
+      await fs.promises.writeFile(filePath, buffer, { flag: 'wx' });
+      console.log('[system-audio-recording] Saved:', filePath);
+      return { ok: true, filePath };
+    } catch (error) {
+      console.error('[system-audio-recording] Save failed:', error);
+      return { ok: false, error: error.message || 'Could not save the audio recording.' };
+    }
+  });
+
+  // Legacy summarization endpoint remains available to any existing callers.
 ipcMain.handle('gemini-summarize-recording', async (event, { base64Audio, mimeType, label }) => {
   try {
     const audioPart = { inline_data: { mime_type: mimeType, data: base64Audio } };
