@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System Audio Recorder</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="panel">
+    <header>
+      <div>
+        <p class="eyebrow">LOCAL AUDIO CAPTURE</p>
+        <h1>System Audio Recorder</h1>
+      </div>
+      <span id="status-dot" class="dot"></span>
+    </header>
+    <section class="status-card" aria-live="polite">
+      <p id="status">Ready to record</p>
+      <strong id="elapsed">00:00:00</strong>
+    </section>
+    <button id="toggle" type="button">Start recording</button>
+    <p id="message">Ctrl + Shift + A starts and stops recording. The recording indicator stays visible while capturing.</p>
+    <p class="format">Output: WAV · PCM 16-bit · 44.1 kHz · Stereo</p>
+  </main>
+  <script src="renderer.js"></script>
+</body>
+</html>
