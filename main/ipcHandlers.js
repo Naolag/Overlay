@@ -757,7 +757,7 @@ ipcMain.handle(
 
       const safeLabel = String(label || 'Recording')
         .replace(/[^a-zA-Z0-9 _.-]/g, '-')
-        .replace(/\\s+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 80) || 'Recording';
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
