@@ -736,14 +736,12 @@ ipcMain.handle(
     }
   });
 
-  // Convert the existing recorder's WebM/Opus output to standard PCM WAV.
-  // PCM WAV has a conventional duration/seek table, so normal audio players
-  // can seek forward and backward accurately.
+  // Convert the existing recorder's WebM/Opus output to compact Opus for speech transcription.
   ipcMain.handle('save-system-audio-recording', async (_event, { arrayBuffer, mimeType, label }) => {
     let workDir;
     try {
       if (!arrayBuffer) throw new TypeError('No audio data was received.');
-      if (!ffmpegPath) throw new Error('FFmpeg is unavailable; cannot convert the recording to WAV.');
+      if (!ffmpegPath) throw new Error('FFmpeg is unavailable; cannot convert the recording.');
 
       const audioDir = path.join(app.getPath('documents'), 'Overlay Audio Recordings');
       await fs.promises.mkdir(audioDir, { recursive: true });
@@ -759,23 +757,26 @@ ipcMain.handle(
 
       const safeLabel = String(label || 'Recording')
         .replace(/[^a-zA-Z0-9 _.-]/g, '-')
-        .replace(/\s+/g, ' ')
+        .replace(/\\s+/g, ' ')
         .trim()
         .slice(0, 80) || 'Recording';
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const filePath = path.join(audioDir, `${timestamp} - ${safeLabel}.wav`);
+      const filePath = path.join(audioDir, `${timestamp} - ${safeLabel}.opus`);
 
       workDir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'overlay-audio-'));
       const inputPath = path.join(workDir, 'input.webm');
-      const outputPath = path.join(workDir, 'output.wav');
+      const outputPath = path.join(workDir, 'output.opus');
       await fs.promises.writeFile(inputPath, buffer);
 
       await new Promise((resolve, reject) => {
         const ffmpeg = spawn(ffmpegPath, [
           '-hide_banner', '-loglevel', 'error', '-y',
           '-i', inputPath,
-          '-vn', '-c:a', 'pcm_s16le', '-ar', '44100', '-ac', '2',
-          '-f', 'wav', outputPath,
+          '-vn', '-map', '0:a:0',
+          '-ac', '1', '-ar', '48000',
+          '-c:a', 'libopus', '-b:a', '48k', '-vbr', 'on',
+          '-application', 'voip',
+          '-f', 'opus', outputPath,
         ], { windowsHide: true });
         let stderr = '';
         ffmpeg.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
@@ -786,23 +787,14 @@ ipcMain.handle(
         });
       });
 
-      const wavHeader = await fs.promises.open(outputPath, 'r');
-      try {
-        const header = Buffer.alloc(12);
-        await wavHeader.read(header, 0, 12, 0);
-        if (header.toString('ascii', 0, 4) !== 'RIFF' || header.toString('ascii', 8, 12) !== 'WAVE') {
-          throw new Error('FFmpeg did not produce a valid WAV file.');
-        }
-      } finally {
-        await wavHeader.close();
-      }
-
+      const outputStats = await fs.promises.stat(outputPath);
+      if (!outputStats.size) throw new Error('FFmpeg produced an empty Opus recording.');
       await fs.promises.copyFile(outputPath, filePath, fs.constants.COPYFILE_EXCL);
-      console.log('[system-audio-recording] Saved WAV:', filePath);
-      return { ok: true, filePath, format: 'WAV PCM 16-bit, 44.1 kHz, stereo' };
+      console.log('[system-audio-recording] Saved Opus:', filePath);
+      return { ok: true, filePath, format: 'Opus, mono, 48 kHz, 48 kbps' };
     } catch (error) {
-      console.error('[system-audio-recording] WAV conversion/save failed:', error);
-      return { ok: false, error: error.message || 'Could not convert and save the audio recording as WAV.' };
+      console.error('[system-audio-recording] Opus conversion/save failed:', error);
+      return { ok: false, error: error.message || 'Could not convert and save the audio recording as Opus.' };
     } finally {
       if (workDir) await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {});
     }
